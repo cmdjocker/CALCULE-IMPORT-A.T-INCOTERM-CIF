@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Admission Temporaire — Calcul Douanier</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<!-- 1. Include jsPDF and AutoTable libraries from CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+<style>
+  :root{
+    --bg:#eef1f6; --card:#ffffff; --text:#1b1b1b; --muted:#556; --accent:#0a3d62;
+    --btn-primary:#0a3d62; --btn-pdf:#c0392b; --btn-excel:#1e8449; --btn-save:#8e44ad;
+    --vd-green:#27ae60;
+  }
+  [data-theme="dark"]{
+    --bg:#0f1720; --card:#1e293b; --text:#e6eef8; --muted:#9fb3d1; --accent:#6fb3ff;
+    --btn-primary:#3b82f6; --btn-pdf:#e74c3c; --btn-excel:#27ae60; --btn-save:#9b59b6;
+    --vd-green:#4ade80;
+  }
+  *{box-sizing:border-box}
+  body{font-family:'Inter',sans-serif; padding:28px; background:var(--bg); color:var(--text); margin:0; transition: background 0.3s, color 0.3s;}
+  .header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px; flex-wrap: wrap;}
+  .logo{display:flex;gap:12px;align-items:center}
+  .logo .ico{font-size:24px;background:var(--card);padding:12px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.06)}
+  h1{font-size:22px;margin:0;color:var(--text); font-weight: 700;}
+  h3{color: var(--text);}
+  .controls{display:flex;gap:10px;align-items:center; flex-wrap: wrap;}
+  
+  .card{background:var(--card); padding:24px; border-radius:16px; box-shadow:0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); margin-bottom:20px; border: 1px solid rgba(0,0,0,0.05);}
+  
+  label{display:block; margin-top:0; margin-bottom: 6px; font-weight:600; color:var(--muted); font-size:13px; text-transform: uppercase; letter-spacing: 0.5px;}
+  input{padding:12px; width:100%; border-radius:8px; border:1px solid rgba(100,100,100,0.2); font-size:15px; background:var(--bg); color:var(--text); font-family: 'Inter', sans-serif; transition: border 0.2s;}
+  input:focus{outline:none; border-color: var(--accent);}
+  
+  .grid{display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:20px;}
+  
+  button{padding:12px 18px; border-radius:8px; border:0; font-weight:600; cursor:pointer; font-size: 14px; transition: transform 0.1s, opacity 0.2s; display: flex; align-items: center; gap: 6px;}
+  button:active{transform: scale(0.98);}
+  button:hover{opacity: 0.9;}
+  
+  #calcBtn{background:var(--btn-primary); color:#fff; box-shadow: 0 4px 12px rgba(10, 61, 98, 0.2);}
+  #pdfBtn{background:var(--btn-pdf); color:#fff; box-shadow: 0 4px 12px rgba(192, 57, 43, 0.2);}
+  #excelBtn{background:var(--btn-excel); color:#fff;}
+  #saveBtn{background:var(--btn-save); color:#fff;}
+  #resetBtn{background:#e2e8f0; color:#475569;}
+  #themeBtn{background:transparent; color:var(--muted); border:1px solid rgba(100,100,100,0.2);}
+  
+  table{width:100%; margin-top:12px; border-collapse:collapse; overflow:hidden; border-radius: 8px;}
+  th,td{padding:14px; border-bottom:1px solid rgba(100,100,100,0.1); font-size:14px; text-align:right;}
+  th:first-child, td:first-child{text-align:left;}
+  th{background:var(--btn-primary); color:#fff; font-weight: 600; text-transform: uppercase; font-size: 12px; letter-spacing: 0.5px;}
+  .vd-row td{font-weight:800; background: rgba(var(--accent), 0.05); border-top: 2px solid var(--muted);}
+  .vd-row .vd-cell{color:var(--vd-green); font-size: 16px;}
+  .small{font-size:13px; color:var(--muted)}
+  
+  /* SVG Icons for buttons */
+  .icon-svg { width: 16px; height: 16px; fill: currentColor; }
+
+  @media (max-width:880px){
+    .header{flex-direction: column; align-items: flex-start;}
+    .controls{width: 100%; justify-content: flex-start;}
+    .controls button {flex: 1;}
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <div class="ico">📦</div>
+    <div>
+      <h1>Admission Temporaire</h1>
+      <div class="small">Déclarations 023 &amp; 312</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="themeBtn" title="Basculer thème">🌗</button>
+    <button id="resetBtn" title="Réinitialiser">Reset</button>
+    <button id="calcBtn">
+      <svg class="icon-svg" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm-5 6h10v2H7V9zm10 8H7v-2h10v2z"/></svg>
+      Calculer
+    </button>
+    <button id="pdfBtn">
+      <svg class="icon-svg" viewBox="0 0 24 24"><path d="M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8.5 7.5c0 .83-.67 1.5-1.5 1.5H9v2H7.5V7H10c.83 0 1.5.67 1.5 1.5v1zm5 2c0 .83-.67 1.5-1.5 1.5h-2.5V7H15c.83 0 1.5.67 1.5 1.5v3zm4-3H19v1h1.5V11H19v2h-1.5V7h3v1.5zM9 9.5h1v-1H9v1zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm10 5.5h1v-3h-1v3z"/></svg>
+      PDF
+    </button>
+    <button id="excelBtn">
+      <svg class="icon-svg" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
+      Excel
+    </button>
+    <button id="saveBtn">HTML</button>
+  </div>
+</div>
+
+<!-- INPUTS -->
+<div class="card">
+  <div class="grid">
+    <div>
+      <label>Valeur marchandise (EUR)</label>
+      <input id="valeur_total" type="text" value="11292.54" inputmode="decimal" />
+    </div>
+    <div>
+      <label>Taux de change (MAD/EUR)</label>
+      <input id="taux" type="text" value="10.6994" inputmode="decimal" />
+    </div>
+    <div>
+      <label>Transport total (MAD)</label>
+      <input id="transport_total" type="text" value="16000" inputmode="numeric" />
+    </div>
+    <div>
+      <label>Royalties totales (MAD)</label>
+      <input id="royalties_total" type="text" value="2300" inputmode="numeric" />
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="grid">
+    <div>
+      <label>Poids brut total (kg)</label>
+      <input id="poids_brut" type="text" value="24358" inputmode="numeric" />
+    </div>
+    <div>
+      <label>Poids net 023 (kg)</label>
+      <input id="poids_net_023" type="text" value="23046" inputmode="numeric" />
+    </div>
+    <div>
+      <label>Poids net 312 (kg)</label>
+      <input id="poids_net_312" type="text" value="1312" inputmode="numeric" />
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin:0 0 12px 0; font-size:16px; opacity:0.8;">Répartition Manuelle (Optionnel)</h3>
+  <div class="grid">
+    <div>
+      <label>Valeur EUR 023 (Auto si vide)</label>
+      <input id="manuel_023" type="text" placeholder="" inputmode="decimal" />
+    </div>
+    <div>
+      <label>Valeur EUR 312 (Auto si vide)</label>
+      <input id="manuel_312" type="text" placeholder="" inputmode="decimal" />
+    </div>
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div id="result" class="card" aria-live="polite" style="min-height:120px; display:flex; align-items:center; justify-content:center;">
+  <div class="small">Appuyez sur <b>Calculer</b> pour afficher les résultats.</div>
+</div>
+
+<script>
+/* ---------- Utilities ---------- */
+function rawToNumber(str){
+  if(!str && str !== 0) return 0;
+  const s = String(str).replace(/\s+/g, '').replace(',', '.');
+  const v = parseFloat(s);
+  return isNaN(v) ? 0 : v;
+}
+function roundInt(x){ return Math.round(x); }
+function formatSpaces(num){
+  const n = roundInt(num);
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+}
+
+/* ---------- Logic: Calculations ---------- */
+// We store last calculated data globally to access it for PDF generation
+let lastData = null;
+
+function performCalculation(){
+  // Read Inputs
+  const totalEUR = rawToNumber(document.getElementById('valeur_total').value);
+  const taux = rawToNumber(document.getElementById('taux').value) || 1;
+  const trTotal = rawToNumber(document.getElementById('transport_total').value);
+  const royTotal = rawToNumber(document.getElementById('royalties_total').value);
+  const pb = rawToNumber(document.getElementById('poids_brut').value);
+  const pn023 = rawToNumber(document.getElementById('poids_net_023').value);
+  const pn312 = rawToNumber(document.getElementById('poids_net_312').value);
+
+  let val023_eur = rawToNumber(document.getElementById('manuel_023').value);
+  let val312_eur = rawToNumber(document.getElementById('manuel_312').value);
+
+  // Auto-split logic
+  if(!val023_eur && !val312_eur){
+    if(pb === 0){ val023_eur = 0; val312_eur = 0; }
+    else {
+      val023_eur = (totalEUR / pb) * pn023;
+      val312_eur = (totalEUR / pb) * pn312;
+    }
+  } else {
+    // Difference logic if one is manually entered
+    if(val023_eur && !val312_eur) val312_eur = totalEUR - val023_eur;
+    else if(!val023_eur && val312_eur) val023_eur = totalEUR - val312_eur;
+  }
+
+  // Calculate fields
+  const data = {
+    // Inputs for report
+    inputs: { totalEUR, taux, trTotal, royTotal, pb, pn023, pn312 },
+    // 023
+    v_eur_023: Math.round(val023_eur),
+    v_mad_023: Math.round(val023_eur * taux),
+    tr_023: Math.round((trTotal / pb) * pn023 || 0),
+    roy_023: Math.round((royTotal / pb) * pn023 || 0),
+    // 312
+    v_eur_312: Math.round(val312_eur),
+    v_mad_312: Math.round(val312_eur * taux),
+    tr_312: Math.round((trTotal / pb) * pn312 || 0),
+    roy_312: Math.round((royTotal / pb) * pn312 || 0),
+  };
+
+  // Assurance (0.5% of Val + Transport)
+  data.ass_023 = Math.round((data.v_mad_023 + data.tr_023) * 0.005);
+  data.ass_312 = Math.round((data.v_mad_312 + data.tr_312) * 0.005);
+
+  // Valeur en Douane (VD)
+  data.vd_023 = data.v_mad_023 + data.tr_023 + data.roy_023 + data.ass_023;
+  data.vd_312 = data.v_mad_312 + data.tr_312 + data.roy_312 + data.ass_312;
+
+  lastData = data;
+  renderTable(data);
+}
+
+function renderTable(d){
+  const html = `
+    <div style="width:100%">
+    <h3 style="margin:0 0 16px 0">Résultats du calcul</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Désignation</th>
+          <th style="color:#a8d5ff">DUM 023</th>
+          <th style="color:#a8d5ff">DUM 312</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Valeur Marchandise (EUR)</td><td>${formatSpaces(d.v_eur_023)} €</td><td>${formatSpaces(d.v_eur_312)} €</td></tr>
+        <tr><td>Valeur Marchandise (MAD)</td><td>${formatSpaces(d.v_mad_023)}</td><td>${formatSpaces(d.v_mad_312)}</td></tr>
+        <tr><td>Transport réparti</td><td>${formatSpaces(d.tr_023)}</td><td>${formatSpaces(d.tr_312)}</td></tr>
+        <tr><td>Royalties réparties</td><td>${formatSpaces(d.roy_023)}</td><td>${formatSpaces(d.roy_312)}</td></tr>
+        <tr><td>Assurance (0.5%)</td><td>${formatSpaces(d.ass_023)}</td><td>${formatSpaces(d.ass_312)}</td></tr>
+        <tr class="vd-row">
+          <td><b>VALEUR EN DOUANE (VD)</b></td>
+          <td class="vd-cell">${formatSpaces(d.vd_023)} DH</td>
+          <td class="vd-cell">${formatSpaces(d.vd_312)} DH</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+  `;
+  const resDiv = document.getElementById('result');
+  resDiv.style.display = 'block'; // Reset flex centering
+  resDiv.innerHTML = html;
+}
+
+/* ---------- PDF GENERATION (The "Perfect PDF") ---------- */
+function generatePDF(){
+  // Ensure calculation is done
+  performCalculation(); 
+  if(!lastData) return;
+
+  const d = lastData;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  
+  // Colors
+  const blue = [10, 61, 98];  // #0a3d62
+  const grey = [240, 240, 240];
+  const darkGrey = [80, 80, 80];
+
+  // --- Header ---
+  doc.setFillColor(...blue);
+  doc.rect(0, 0, 210, 20, 'F'); // Top bar
+  
+  doc.setFontSize(18);
+  doc.setTextColor(255, 255, 255);
+  doc.text("FICHE DE CALCUL DOUANIER", 14, 13);
+  
+  doc.setFontSize(10);
+  doc.text("Admission Temporaire (023 / 312)", 200, 13, { align: 'right' });
+
+  // Date
+  const dateStr = new Date().toLocaleDateString('fr-FR', { 
+    year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute:'2-digit' 
+  });
+  doc.setTextColor(...darkGrey);
+  doc.setFontSize(9);
+  doc.text(`Généré le: ${dateStr}`, 14, 30);
+
+  // --- Section 1: Inputs (Summary) ---
+  doc.setFontSize(11);
+  doc.setTextColor(...blue);
+  doc.text("1. Paramètres de saisie", 14, 40);
+  doc.setDrawColor(...blue);
+  doc.line(14, 42, 60, 42);
+
+  const inputBody = [
+    ["Valeur Totale (EUR)", formatSpaces(d.inputs.totalEUR), "Taux de change", d.inputs.taux],
+    ["Transport Total (MAD)", formatSpaces(d.inputs.trTotal), "Royalties (MAD)", formatSpaces(d.inputs.royTotal)],
+    ["Poids Brut Total (kg)", formatSpaces(d.inputs.pb), "Poids Net 023 (kg)", formatSpaces(d.inputs.pn023)],
+    ["", "", "Poids Net 312 (kg)", formatSpaces(d.inputs.pn312)]
+  ];
+
+  doc.autoTable({
+    startY: 45,
+    head: [],
+    body: inputBody,
+    theme: 'plain',
+    styles: { fontSize: 9, cellPadding: 2 },
+    columnStyles: {
+      0: { fontStyle: 'bold', textColor: [100, 100, 100] },
+      2: { fontStyle: 'bold', textColor: [100, 100, 100] },
+      1: { halign: 'right' },
+      3: { halign: 'right' }
+    }
+  });
+
+  // --- Section 2: Results Table ---
+  const finalY = doc.lastAutoTable.finalY + 15;
+  
+  doc.setFontSize(11);
+  doc.setTextColor(...blue);
+  doc.text("2. Détail de la répartition", 14, finalY);
+  doc.line(14, finalY + 2, 60, finalY + 2);
+
+  const tableHead = [['RUBRIQUE', 'DUM 023', 'DUM 312']];
+  const tableBody = [
+    ['Valeur Marchandise (EUR)', formatSpaces(d.v_eur_023), formatSpaces(d.v_eur_312)],
+    ['Contre-valeur (MAD)', formatSpaces(d.v_mad_023), formatSpaces(d.v_mad_312)],
+    ['Part Transport', formatSpaces(d.tr_023), formatSpaces(d.tr_312)],
+    ['Part Royalties', formatSpaces(d.roy_023), formatSpaces(d.roy_312)],
+    ['Assurance (0.5%)', formatSpaces(d.ass_023), formatSpaces(d.ass_312)],
+    ['VALEUR EN DOUANE (VD)', formatSpaces(d.vd_023) + ' MAD', formatSpaces(d.vd_312) + ' MAD']
+  ];
+
+  doc.autoTable({
+    startY: finalY + 5,
+    head: tableHead,
+    body: tableBody,
+    theme: 'grid',
+    headStyles: { fillColor: blue, textColor: 255, halign: 'center' },
+    bodyStyles: { textColor: 50 },
+    columnStyles: {
+      0: { fontStyle: 'bold' },
+      1: { halign: 'right' },
+      2: { halign: 'right' }
+    },
+    // Style the last row (Totals)
+    didParseCell: function(data) {
+      if (data.row.index === tableBody.length - 1) {
+        data.cell.styles.fontStyle = 'bold';
+        data.cell.styles.fillColor = [235, 245, 235]; // Light green bg
+        data.cell.styles.textColor = [0, 100, 0];
+      }
+    }
+  });
+
+  // Footer
+  const pageCount = doc.internal.getNumberOfPages();
+  for(let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFontSize(8);
+    doc.setTextColor(150);
+    doc.text('Document généré automatiquement - Usage interne uniquement', 105, 290, { align: 'center' });
+  }
+
+  doc.save('calcul_douanier_AT.pdf');
+}
+
+
+/* ---------- Auto-format inputs ---------- */
+const inputsToFormat = [
+  'valeur_total','taux','transport_total','royalties_total',
+  'poids_brut','poids_net_023','poids_net_312','manuel_023','manuel_312'
+];
+
+function setInputFormatted(el, rawValue){
+  if(el === document.getElementById('taux')){
+    const v = rawToNumber(rawValue);
+    el.value = v === 0 ? '' : String(v);
+    return;
+  }
+  let str = String(rawValue || '').replace(/\s+/g, '');
+  if(str.indexOf('.') >= 0){
+    const parts = str.split('.');
+    const intNum = Number(parts[0]) || 0;
+    el.value = String(intNum).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + '.' + (parts[1]||'');
+  } else {
+    const n = Number(str);
+    el.value = isNaN(n) ? '' : String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  }
+}
+
+inputsToFormat.forEach(id=>{
+  const el = document.getElementById(id);
+  el.addEventListener('input', ()=>{
+    const cursor = el.selectionStart;
+    // Basic format while typing
+    let v = el.value.replace(/\s+/g, '');
+    if(!isNaN(v) && v.length > 0) el.value = v; // Temporarily strip spaces for simple typing
+  });
+  el.addEventListener('blur', ()=>{
+    // Format nicely on leave
+    let v = el.value.trim();
+    if(v === '') return;
+    if(el.id === 'taux'){
+      const num = rawToNumber(v);
+      el.value = num ? String(Number(num.toFixed(6))) : '';
+      return;
+    }
+    const num = rawToNumber(v);
+    el.value = formatSpaces(num);
+    performCalculation(); // Recalc on blur
+  });
+  // Trigger calc on Enter key
+  el.addEventListener('keypress', (e)=>{
+    if(e.key === 'Enter') { el.blur(); }
+  });
+});
+
+/* ---------- Default / Reset ---------- */
+const defaults = {
+  valeur_total: '11292.54',
+  taux: '10.6994',
+  transport_total: '16000',
+  royalties_total: '2300',
+  poids_brut: '24358',
+  poids_net_023: '23046',
+  poids_net_312: '1312',
+  manuel_023: '',
+  manuel_312: ''
+};
+
+function resetAll(){
+  for(const k in defaults){
+    const el = document.getElementById(k);
+    el.value = defaults[k];
+    setInputFormatted(el, defaults[k]);
+  }
+  document.getElementById('result').innerHTML = '<div class="small">Appuyez sur <b>Calculer</b> pour afficher les résultats.</div>';
+  document.getElementById('result').style.display = 'flex'; // recenter text
+  lastData = null;
+}
+
+/* ---------- Theme ---------- */
+const themeBtn = document.getElementById('themeBtn');
+function applyTheme(theme){
+  if(theme === 'dark') document.documentElement.setAttribute('data-theme','dark');
+  else document.documentElement.removeAttribute('data-theme');
+  localStorage.setItem('ad_theme', theme);
+}
+themeBtn.addEventListener('click', ()=>{
+  const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  applyTheme(current === 'dark' ? 'light' : 'dark');
+});
+applyTheme(localStorage.getItem('ad_theme') || 'light');
+
+/* ---------- Excel Export ---------- */
+function exportExcel(){
+  performCalculation();
+  if(!lastData) return;
+  const table = document.querySelector('#result table');
+  if(!table) return;
+  const html = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+    <head><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>CalculDouane</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head>
+    <body>${table.outerHTML}</body></html>`;
+  const blob = new Blob([html], { type: 'application/vnd.ms-excel' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'calcul.xls';
+  a.click();
+}
+
+/* ---------- HTML Export ---------- */
+function downloadHTML(){
+  const blob = new Blob([document.documentElement.outerHTML], {type:'text/html'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'calcul_sauvegarde.html';
+  a.click();
+}
+
+/* ---------- Event Listeners ---------- */
+document.getElementById('calcBtn').addEventListener('click', performCalculation);
+document.getElementById('pdfBtn').addEventListener('click', generatePDF);
+document.getElementById('excelBtn').addEventListener('click', exportExcel);
+document.getElementById('saveBtn').addEventListener('click', downloadHTML);
+document.getElementById('resetBtn').addEventListener('click', resetAll);
+
+// Init formatting on load
+resetAll();
+</script>
+
+</body>
+</html>
